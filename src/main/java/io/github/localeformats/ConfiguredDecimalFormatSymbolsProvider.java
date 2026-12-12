@@ -41,7 +41,7 @@ public class ConfiguredDecimalFormatSymbolsProvider extends DecimalFormatSymbols
             }
         }
         if (currency == null && !s.locale().getCountry().isEmpty()) {
-            // ROOT's currency is XXX ('¤'); use the country's currency instead.
+            // ROOT has ISO 4217's "no currency" code (symbol '¤'); use the country's currency instead.
             try {
                 currency = Currency.getInstance(s.locale());
             } catch (IllegalArgumentException ignored) {
