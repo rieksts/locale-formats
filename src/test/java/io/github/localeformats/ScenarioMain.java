@@ -40,6 +40,11 @@ public final class ScenarioMain {
                 eq("long date kept from preset", "2026. gada 31. decembris",
                         DateFormat.getDateInstance(DateFormat.LONG, LV).format(date()));
                 break;
+            case "multi-file-overrides":
+                eq("second file overrides short date", "31-12-2026", shortDate(LV));
+                eq("first file's other key remains", "2026/12/31",
+                        DateFormat.getDateInstance(DateFormat.LONG, LV).format(date()));
+                break;
             case "restricted":
                 eq("lv-LV not active, CLDR used", "31.12.26", shortDate(LV));
                 break;

@@ -206,6 +206,9 @@ public final class FormatConfig {
     }
 
     static Locale parseLocaleTag(String tag) {
+        if (tag == null || !tag.matches("[A-Za-z]{2,8}(?:-[A-Za-z]{2}|-[0-9]{3})?")) {
+            throw new IllegalArgumentException("expected a language tag with an optional region");
+        }
         try {
             return new Locale.Builder().setLanguageTag(tag).build();
         } catch (IllformedLocaleException e) {

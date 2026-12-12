@@ -169,6 +169,8 @@ public final class LocaleSettings {
     private static void check(String key, String value) {
         if (key.startsWith("date.") || key.startsWith("time.")) {
             checkPattern(value);
+        } else if (key.equals("datetime.separator")) {
+            checkDateTimeSeparator(value);
         } else if (key.equals("currency.code") && !value.isBlank()) {
             // Reads only the JDK's currency data, never a locale provider, so it is safe during load.
             Currency.getInstance(value.trim());
@@ -176,6 +178,16 @@ public final class LocaleSettings {
             checkSeparator(key, value, false);
         } else if (key.equals("number.grouping")) {
             checkGrouping(value);
+        }
+    }
+
+    private static void checkDateTimeSeparator(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (Character.isSurrogate(c)) {
+                throw new IllegalArgumentException("supplementary Unicode characters are not supported");
+            }
+            checkSupportedSeparatorCharacter(c);
         }
     }
 
@@ -200,6 +212,13 @@ public final class LocaleSettings {
             throw new IllegalArgumentException("expected one supported BMP character");
         }
         char separator = value.charAt(0);
+        checkSupportedSeparatorCharacter(separator);
+        if (!whitespaceAllowed && (Character.isWhitespace(separator) || Character.isSpaceChar(separator))) {
+            throw new IllegalArgumentException(key + " cannot be whitespace");
+        }
+    }
+
+    private static void checkSupportedSeparatorCharacter(char separator) {
         int type = Character.getType(separator);
         if (Character.isISOControl(separator)
                 || type == Character.FORMAT
@@ -208,9 +227,6 @@ public final class LocaleSettings {
                 || type == Character.LINE_SEPARATOR
                 || type == Character.PARAGRAPH_SEPARATOR) {
             throw new IllegalArgumentException("unsupported Unicode separator character");
-        }
-        if (!whitespaceAllowed && (Character.isWhitespace(separator) || Character.isSpaceChar(separator))) {
-            throw new IllegalArgumentException(key + " cannot be whitespace");
         }
     }
 

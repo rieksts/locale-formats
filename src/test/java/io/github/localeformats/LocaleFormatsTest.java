@@ -37,6 +37,21 @@ class LocaleFormatsTest {
     }
 
     @Test
+    void sameLocaleInDifferentConfigFilesRemainsAValidOverride(@TempDir Path dir) throws Exception {
+        Path first = dir.resolve("first.properties");
+        Files.write(first, Arrays.asList(
+                "locale=lv-LV",
+                "date.short=dd.MM.yyyy",
+                "date.long=yyyy/MM/dd"), StandardCharsets.UTF_8);
+        Path second = dir.resolve("second.properties");
+        Files.write(second, Arrays.asList(
+                "locale=lv-LV",
+                "date.short=dd-MM-yyyy"), StandardCharsets.UTF_8);
+
+        runScenario("multi-file-overrides", "-Dlocaleformats.config=" + first + "," + second);
+    }
+
+    @Test
     void restrictedLocalesFallBackToCldr() throws Exception {
         runScenario("restricted", "-Dlocaleformats.locales=xx-XX");
     }
