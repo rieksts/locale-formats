@@ -134,14 +134,19 @@ with the prefix `[locale-formats]` and never stop the JVM.
 | `locale` | (required in files) | `lv-LV` |
 | `date.short` / `date.medium` / `date.long` / `date.full` | ISO-style | `dd.MM.yyyy` |
 | `time.short` / `time.medium` / `time.long` / `time.full` | `HH:mm` ... | `HH:mm:ss` |
-| `datetime.separator` | one space | |
+| `datetime.separator` | one space | `T`, `, ` (printed as literal text; write a lone space as `\ ` in a file) |
 | `number.decimal` | `.` | `,` |
 | `number.grouping` | `nbsp` | `space`, `narrow-nbsp`, `dot`, `comma`, `apostrophe`, `none`, or any character |
 | `number.minus` | `-` | |
-| `currency.code` / `currency.symbol` | none | `EUR` / `€` |
+| `currency.code` / `currency.symbol` | the country's currency | `EUR` / `€` |
 
 Patterns use [SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html) syntax.
-If grouping equals the decimal separator, grouping falls back to a non-breaking space.
+If grouping equals the decimal separator, grouping falls back to a non-breaking space; a minus
+sign equal to either separator falls back to `-`. With `number.grouping=none`, number formats
+for that locale take their patterns from the bare language (e.g. `lv`) with grouping turned off.
+An invalid date or time pattern is ignored with a warning, and the earlier or default pattern is
+used. Locale tags must be language plus optional country (`lv-LV`); tags with a script or variant
+(`sr-Latn-RS`) are ignored with a warning.
 
 ### Example: decimal dot and ISO dates for Latvia
 

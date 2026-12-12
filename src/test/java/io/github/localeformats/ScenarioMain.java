@@ -50,6 +50,34 @@ public final class ScenarioMain {
                 Locale enLv = Locale.forLanguageTag("en-LV");
                 eq("new locale from system properties", "31/12/2026", shortDate(enLv));
                 break;
+            case "invalid-tag":
+                eq("ROOT untouched", "1,234.5", NumberFormat.getNumberInstance(Locale.ROOT).format(1234.5));
+                eq("lv-LV still from preset", "-1" + NBSP + "234" + NBSP + "567,89", number(LV));
+                break;
+            case "bad-config-path":
+                eq("preset still active", "31.12.2026", shortDate(LV));
+                break;
+            case "grouping-none":
+                eq("number without grouping", "-1234567,89", number(LV));
+                eq("currency without grouping", "1234,50" + NBSP + "€", NumberFormat.getCurrencyInstance(LV).format(1234.5));
+                eq("parse number", "1234.56", NumberFormat.getNumberInstance(LV).parse("1234,56").toString());
+                break;
+            case "default-currency":
+                Locale deAt = Locale.forLanguageTag("de-AT");
+                String cur = NumberFormat.getCurrencyInstance(deAt).format(1234.5);
+                eq("currency is EUR", "true", String.valueOf(cur.contains("€") && !cur.contains("¤")));
+                break;
+            case "bad-pattern":
+                eq("invalid pattern ignored", "31.12.2026", shortDate(LV));
+                eq("separator is literal", "31.12.2026T14:30",
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, LV).format(date()));
+                break;
+            case "script-locale":
+                eq("lv-LV not overwritten by lv-Latn-LV", "31.12.2026", shortDate(LV));
+                break;
+            case "minus-clash":
+                eq("minus falls back to '-'", "-1" + NBSP + "234" + NBSP + "567,89", number(LV));
+                break;
             default:
                 throw new IllegalArgumentException("Unknown scenario " + scenario);
         }

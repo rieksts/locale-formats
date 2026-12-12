@@ -30,6 +30,8 @@ import java.util.TreeMap;
 public final class FormatConfig {
 
     private static volatile Map<Locale, LocaleSettings> active;
+    /** True while load() runs; guarded by the class lock, so only the loading thread sees it. */
+    private static boolean loading;
     private static final List<String> SOURCES = Collections.synchronizedList(new ArrayList<>());
 
     private FormatConfig() {}
@@ -39,7 +41,22 @@ public final class FormatConfig {
         Map<Locale, LocaleSettings> a = active;
         if (a == null) {
             synchronized (FormatConfig.class) {
-                if (active == null) active = Collections.unmodifiableMap(load());
+                if (active == null) {
+                    // Anything in load() that asks for a locale service lands back here: answer
+                    // "nothing configured" instead of recursing.
+                    if (loading) return Collections.emptyMap();
+                    loading = true;
+                    Map<Locale, LocaleSettings> m;
+                    try {
+                        m = load();
+                    } catch (RuntimeException e) {
+                        warn("Could not load configuration, using CLDR formats: " + e);
+                        m = new LinkedHashMap<>();
+                    } finally {
+                        loading = false;
+                    }
+                    active = Collections.unmodifiableMap(m);
+                }
                 a = active;
             }
         }
@@ -92,11 +109,15 @@ public final class FormatConfig {
         String files = System.getProperty("localeformats.config");
         if (files == null || files.isBlank()) return;
         for (String f : files.split(",")) {
-            Path path = Paths.get(f.trim());
-            try (InputStream in = Files.newInputStream(path)) {
-                put(map, read(in, path.toString()), "file " + path);
+            String name = f.trim();
+            if (name.isEmpty()) continue;
+            try {
+                Path path = Paths.get(name);
+                try (InputStream in = Files.newInputStream(path)) {
+                    put(map, read(in, path.toString()), "file " + path);
+                }
             } catch (IOException | RuntimeException e) {
-                warn("Could not read " + path + ": " + e.getMessage());
+                warn("Could not read " + name + ": " + e.getMessage());
             }
         }
     }
@@ -113,11 +134,11 @@ public final class FormatConfig {
             byTag.computeIfAbsent(tag, t -> new TreeMap<>()).put(key, System.getProperty(name));
         }
         for (Map.Entry<String, Map<String, String>> e : byTag.entrySet()) {
-            Locale loc = Locale.forLanguageTag(e.getKey());
-            Locale key = new Locale(loc.getLanguage(), loc.getCountry());
-            LocaleSettings base = map.get(key);
-            map.put(key, base != null ? base.with(e.getValue()) : new LocaleSettings(key, e.getValue()));
-            SOURCES.add("system properties localeformats." + e.getKey() + ".*");
+            String origin = "system properties localeformats." + e.getKey() + ".*";
+            Locale key = keyFor(Locale.forLanguageTag(e.getKey()), origin);
+            if (key == null) continue;
+            merge(map, key, LocaleSettings.withoutInvalidPatterns(e.getValue(), origin));
+            SOURCES.add(origin + " -> " + key.toLanguageTag());
         }
     }
 
@@ -126,19 +147,50 @@ public final class FormatConfig {
         if (only == null || only.isBlank()) return;
         List<Locale> keep = new ArrayList<>();
         for (String t : only.split(",")) {
-            Locale l = Locale.forLanguageTag(t.trim());
-            keep.add(new Locale(l.getLanguage(), l.getCountry()));
+            if (t.isBlank()) continue;
+            Locale key = keyFor(Locale.forLanguageTag(t.trim()), "localeformats.locales");
+            if (key != null) keep.add(key);
         }
         map.keySet().retainAll(keep);
+        // Keep the diagnostics in step: drop sources of locales that are no longer active.
+        synchronized (SOURCES) {
+            SOURCES.removeIf(src -> {
+                int arrow = src.lastIndexOf(" -> ");
+                return arrow >= 0 && !keep.contains(Locale.forLanguageTag(src.substring(arrow + 4)));
+            });
+        }
+    }
+
+    /**
+     * Map key (language + country) for a locale, or null with a warning when this library cannot
+     * handle it: an empty language would take over Locale.ROOT, and a script or variant would be
+     * merged into the plain language-country locale.
+     */
+    private static Locale keyFor(Locale loc, String origin) {
+        Locale base = loc.stripExtensions();
+        if (base.getLanguage().isEmpty()) {
+            warn("Invalid locale tag in " + origin + " (use a BCP 47 tag such as lv-LV); ignored");
+            return null;
+        }
+        if (!base.getScript().isEmpty() || !base.getVariant().isEmpty()) {
+            warn("Locale " + base.toLanguageTag() + " in " + origin
+                    + " has a script or variant, which is not supported; ignored");
+            return null;
+        }
+        return new Locale(base.getLanguage(), base.getCountry());
     }
 
     private static void put(Map<Locale, LocaleSettings> map, LocaleSettings s, String origin) {
-        Locale key = new Locale(s.locale().getLanguage(), s.locale().getCountry());
-        LocaleSettings base = map.get(key);
+        Locale key = keyFor(s.locale(), origin);
+        if (key == null) return;
         // A later file only overrides the keys it actually sets.
-        Map<String, String> overrides = s.explicitValues();
-        map.put(key, base == null ? new LocaleSettings(key, overrides) : base.with(overrides));
+        merge(map, key, LocaleSettings.withoutInvalidPatterns(s.explicitValues(), origin));
         SOURCES.add(origin + " -> " + key.toLanguageTag());
+    }
+
+    private static void merge(Map<Locale, LocaleSettings> map, Locale key, Map<String, String> overrides) {
+        LocaleSettings base = map.get(key);
+        map.put(key, base == null ? new LocaleSettings(key, overrides) : base.with(overrides));
     }
 
     private static LocaleSettings read(InputStream in, String origin) throws IOException {

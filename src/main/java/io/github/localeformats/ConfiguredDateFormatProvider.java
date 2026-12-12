@@ -26,7 +26,7 @@ public class ConfiguredDateFormatProvider extends DateFormatProvider {
 
     @Override public DateFormat getDateTimeInstance(int dateStyle, int timeStyle, Locale locale) {
         LocaleSettings s = settings(locale);
-        return new SimpleDateFormat(datePattern(s, dateStyle) + s.get("datetime.separator")
+        return new SimpleDateFormat(datePattern(s, dateStyle) + s.dateTimeSeparatorPattern()
                 + timePattern(s, timeStyle), locale);
     }
 

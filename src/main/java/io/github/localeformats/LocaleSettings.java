@@ -69,12 +69,68 @@ public final class LocaleSettings {
 
     public char decimalSeparator() { return firstChar(get("number.decimal"), '.'); }
 
-    public char minusSign() { return firstChar(get("number.minus"), '-'); }
+    /** Minus sign; never equal to the decimal or grouping separator. */
+    public char minusSign() {
+        char m = firstChar(get("number.minus"), '-');
+        return (m == decimalSeparator() || m == groupingSeparator()) ? '-' : m;
+    }
 
     /** Grouping separator; '\0' means no grouping. Never equal to the decimal separator. */
     public char groupingSeparator() {
         char g = parseGrouping(get("number.grouping"));
         return g == decimalSeparator() ? '\u00A0' : g;
+    }
+
+    /**
+     * The date-time separator as a quoted SimpleDateFormat literal, so letters in it are printed
+     * as text. An empty value (Properties.load strips a lone space) means the default, one space.
+     */
+    String dateTimeSeparatorPattern() {
+        String sep = get("datetime.separator");
+        if (sep == null || sep.isEmpty()) sep = DEFAULTS.get("datetime.separator");
+        return "'" + sep.replace("'", "''") + "'";
+    }
+
+    /**
+     * Returns the values without date and time patterns that SimpleDateFormat rejects, warning
+     * about each, so a bad pattern falls back to the earlier or default one instead of throwing.
+     */
+    static Map<String, String> withoutInvalidPatterns(Map<String, String> values, String origin) {
+        Map<String, String> v = new TreeMap<>(values);
+        v.entrySet().removeIf(e -> {
+            if (!e.getKey().startsWith("date.") && !e.getKey().startsWith("time.")) return false;
+            try {
+                checkPattern(e.getValue());
+                return false;
+            } catch (IllegalArgumentException ex) {
+                FormatConfig.warn("Invalid pattern " + e.getKey() + "=" + e.getValue() + " in " + origin
+                        + " (" + ex.getMessage() + "); ignored");
+                return true;
+            }
+        });
+        return v;
+    }
+
+    /** Pattern letters SimpleDateFormat accepts (Java 11 and later). */
+    private static final String PATTERN_LETTERS = "GyMdkHmsSEDFwWahKzZYuXL";
+
+    /**
+     * Applies SimpleDateFormat's syntax rules without constructing one: that would ask the locale
+     * providers for a NumberFormat while the configuration is still loading, and recurse.
+     */
+    static void checkPattern(String p) {
+        boolean inQuote = false;
+        for (int i = 0; i < p.length(); i++) {
+            char c = p.charAt(i);
+            if (c == '\'') {
+                if (i + 1 < p.length() && p.charAt(i + 1) == '\'') { i++; continue; }
+                inQuote = !inQuote;
+            } else if (!inQuote && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+                    && PATTERN_LETTERS.indexOf(c) < 0) {
+                throw new IllegalArgumentException("Illegal pattern character '" + c + "'");
+            }
+        }
+        if (inQuote) throw new IllegalArgumentException("Unterminated quote");
     }
 
     /** Only the keys that were set explicitly. */

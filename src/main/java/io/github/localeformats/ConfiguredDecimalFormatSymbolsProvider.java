@@ -25,21 +25,35 @@ public class ConfiguredDecimalFormatSymbolsProvider extends DecimalFormatSymbols
         DecimalFormatSymbols d = DecimalFormatSymbols.getInstance(Locale.ROOT);
         d.setDecimalSeparator(s.decimalSeparator());
         d.setMonetaryDecimalSeparator(s.decimalSeparator());
+        // "none" is applied by ConfiguredNumberFormatProvider, which turns grouping off on the format.
+        // The symbol still must not be ROOT's ',' (it could equal the decimal separator).
         char g = s.groupingSeparator();
-        if (g != '\u0000') {
-            d.setGroupingSeparator(g);
-            setMonetaryGrouping(d, g);
-        }
+        if (g == '\u0000') g = s.decimalSeparator() == ' ' ? ' ' : ' ';
+        d.setGroupingSeparator(g);
+        setMonetaryGrouping(d, g);
         d.setMinusSign(s.minusSign());
 
-        String code = s.get("currency.code");
-        if (!code.isBlank()) {
+        String code = s.get("currency.code").trim();
+        Currency currency = null;
+        if (!code.isEmpty()) {
             try {
-                d.setCurrency(Currency.getInstance(code.trim()));
-                d.setInternationalCurrencySymbol(code.trim());
+                currency = Currency.getInstance(code);
             } catch (IllegalArgumentException e) {
                 FormatConfig.warn("Unknown currency code '" + code + "' for " + s.locale().toLanguageTag());
             }
+        }
+        if (currency == null && !s.locale().getCountry().isEmpty()) {
+            // ROOT's currency is XXX ('¤'); use the country's currency instead.
+            try {
+                currency = Currency.getInstance(s.locale());
+            } catch (IllegalArgumentException ignored) {
+                // No ISO 3166 country with a currency: keep ROOT's.
+            }
+        }
+        if (currency != null) {
+            d.setCurrency(currency);
+            d.setInternationalCurrencySymbol(currency.getCurrencyCode());
+            d.setCurrencySymbol(currency.getSymbol(s.locale()));
         }
         String symbol = s.get("currency.symbol");
         if (!symbol.isBlank()) d.setCurrencySymbol(symbol);

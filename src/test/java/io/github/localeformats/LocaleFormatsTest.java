@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Each scenario runs {@link ScenarioMain} in a fresh JVM, because Java reads
@@ -47,6 +50,45 @@ class LocaleFormatsTest {
     @Test
     void newLocaleFromSystemPropertiesOnly() throws Exception {
         runScenario("new-locale", "-Dlocaleformats.en-LV.date.short=dd/MM/yyyy");
+    }
+
+    @Test
+    void invalidTagInOverrideDoesNotTakeOverRoot() throws Exception {
+        runScenario("invalid-tag", "-Dlocaleformats.lv_LV.number.decimal=.");
+    }
+
+    @Test
+    void malformedConfigPathOnlyWarns() throws Exception {
+        // Invalid on Windows (InvalidPathException), merely missing elsewhere (IOException).
+        runScenario("bad-config-path", "-Dlocaleformats.config=a*b?.properties");
+    }
+
+    @Test
+    void groupingNoneTurnsGroupingOff() throws Exception {
+        runScenario("grouping-none", "-Dlocaleformats.lv-LV.number.grouping=none");
+    }
+
+    @Test
+    void currencyDefaultsToCountryCurrency() throws Exception {
+        runScenario("default-currency", "-Dlocaleformats.de-AT.date.short=dd.MM.yyyy");
+    }
+
+    @Test
+    void invalidPatternIsIgnoredAndSeparatorIsLiteral() throws Exception {
+        runScenario("bad-pattern",
+                "-Dlocaleformats.lv-LV.date.short=dd.MM.yyyy T", "-Dlocaleformats.lv-LV.datetime.separator=T");
+    }
+
+    @Test
+    void localeWithScriptIsRejected(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("lv-Latn-LV.properties");
+        Files.write(file, Arrays.asList("locale=lv-Latn-LV", "date.short=yyyy/MM/dd"), StandardCharsets.UTF_8);
+        runScenario("script-locale", "-Dlocaleformats.config=" + file);
+    }
+
+    @Test
+    void minusNeverEqualsDecimalSeparator() throws Exception {
+        runScenario("minus-clash", "-Dlocaleformats.lv-LV.number.minus=,");
     }
 
     private static void runScenario(String scenario, String... jvmOptions) throws Exception {
