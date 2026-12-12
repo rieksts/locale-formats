@@ -1,11 +1,18 @@
-# Weekly pull requests for updated GitHub Actions and Maven plugins/dependencies.
+# Weekly grouped pull requests: one for GitHub Actions, one for Maven.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    groups:
+      maven:
+        patterns: ["*"]
