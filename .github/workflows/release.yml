@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag like v0.1.0 to build the JAR and publish a GitHub Release with it.
+# Push a tag like v0.1.2 to build the JAR and publish a GitHub Release with it.
 on:
   push:
     tags:

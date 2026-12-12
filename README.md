@@ -190,8 +190,8 @@ number.grouping=space
 To publish a release:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.1.2
+git push origin v0.1.2
 ```
 
 ## Contributing presets
@@ -202,7 +202,7 @@ the formats (national standard, Windows default). Run `mvn verify` before openin
 
 ## Project status
 
-0.1.0-SNAPSHOT. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
+0.1.2-SNAPSHOT. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
 CI covers Java 21 and 25 on Linux, Windows and macOS.
 
 Tip: run `mvn wrapper:wrapper` once and commit the generated `mvnw` files, so contributors can
