@@ -26,11 +26,9 @@ public class ConfiguredDecimalFormatSymbolsProvider extends DecimalFormatSymbols
         d.setDecimalSeparator(s.decimalSeparator());
         d.setMonetaryDecimalSeparator(s.decimalSeparator());
         // "none" is applied by ConfiguredNumberFormatProvider, which turns grouping off on the format.
-        // The symbol still must not be ROOT's ',' (it could equal the decimal separator).
-        char g = s.groupingSeparator();
-        if (g == '\u0000') g = s.decimalSeparator() == ' ' ? ' ' : ' ';
+        char g = s.groupingSymbol();
         d.setGroupingSeparator(g);
-        setMonetaryGrouping(d, g);
+        d.setMonetaryGroupingSeparator(g);
         d.setMinusSign(s.minusSign());
 
         String code = s.get("currency.code").trim();
@@ -38,8 +36,8 @@ public class ConfiguredDecimalFormatSymbolsProvider extends DecimalFormatSymbols
         if (!code.isEmpty()) {
             try {
                 currency = Currency.getInstance(code);
-            } catch (IllegalArgumentException e) {
-                FormatConfig.warn("Unknown currency code '" + code + "' for " + s.locale().toLanguageTag());
+            } catch (IllegalArgumentException ignored) {
+                // Unknown codes are dropped, with one warning, when the configuration loads.
             }
         }
         if (currency == null && !s.locale().getCountry().isEmpty()) {
@@ -58,14 +56,5 @@ public class ConfiguredDecimalFormatSymbolsProvider extends DecimalFormatSymbols
         String symbol = s.get("currency.symbol");
         if (!symbol.isBlank()) d.setCurrencySymbol(symbol);
         return d;
-    }
-
-    /** Java 15+ keeps a separate monetary grouping separator. */
-    private static void setMonetaryGrouping(DecimalFormatSymbols d, char g) {
-        try {
-            DecimalFormatSymbols.class.getMethod("setMonetaryGroupingSeparator", char.class).invoke(d, g);
-        } catch (ReflectiveOperationException ignored) {
-            // Java 11-14: monetary grouping follows the grouping separator.
-        }
     }
 }

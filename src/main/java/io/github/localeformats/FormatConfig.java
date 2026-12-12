@@ -52,6 +52,8 @@ public final class FormatConfig {
                     } catch (RuntimeException e) {
                         warn("Could not load configuration, using CLDR formats: " + e);
                         m = new LinkedHashMap<>();
+                        SOURCES.clear();   // nothing that load() recorded is active
+
                     } finally {
                         loading = false;
                     }
@@ -74,7 +76,12 @@ public final class FormatConfig {
         if (requested == null) return null;
         Locale base = requested.stripExtensions();
         if (!base.getVariant().isEmpty() || !base.getScript().isEmpty()) return null;
-        return settings().get(new Locale(base.getLanguage(), base.getCountry()));
+        return settings().get(languageAndCountry(base));
+    }
+
+    /** Language + country only. */
+    static Locale languageAndCountry(Locale l) {
+        return Locale.of(l.getLanguage(), l.getCountry());
     }
 
     static Map<Locale, LocaleSettings> load() {
@@ -95,13 +102,16 @@ public final class FormatConfig {
                 String name = line.trim();
                 if (name.isEmpty() || name.startsWith("#")) continue;
                 String res = "localeformats/presets/" + name;
+                // One broken preset must not stop the ones listed after it.
                 try (InputStream in = cl.getResourceAsStream(res)) {
                     if (in == null) { warn("Preset listed but missing: " + res); continue; }
                     put(map, read(in, "preset " + name), "preset " + name);
+                } catch (IOException | RuntimeException e) {
+                    warn("Could not read preset " + name + ": " + e.getMessage());
                 }
             }
         } catch (IOException | RuntimeException e) {
-            warn("Could not read bundled presets: " + e.getMessage());
+            warn("Could not read bundled presets index: " + e.getMessage());
         }
     }
 
@@ -137,7 +147,7 @@ public final class FormatConfig {
             String origin = "system properties localeformats." + e.getKey() + ".*";
             Locale key = keyFor(Locale.forLanguageTag(e.getKey()), origin);
             if (key == null) continue;
-            merge(map, key, LocaleSettings.withoutInvalidPatterns(e.getValue(), origin));
+            merge(map, key, LocaleSettings.withoutInvalidValues(e.getValue(), origin));
             SOURCES.add(origin + " -> " + key.toLanguageTag());
         }
     }
@@ -177,14 +187,14 @@ public final class FormatConfig {
                     + " has a script or variant, which is not supported; ignored");
             return null;
         }
-        return new Locale(base.getLanguage(), base.getCountry());
+        return languageAndCountry(base);
     }
 
     private static void put(Map<Locale, LocaleSettings> map, LocaleSettings s, String origin) {
         Locale key = keyFor(s.locale(), origin);
         if (key == null) return;
         // A later file only overrides the keys it actually sets.
-        merge(map, key, LocaleSettings.withoutInvalidPatterns(s.explicitValues(), origin));
+        merge(map, key, LocaleSettings.withoutInvalidValues(s.explicitValues(), origin));
         SOURCES.add(origin + " -> " + key.toLanguageTag());
     }
 

@@ -1,5 +1,6 @@
 package io.github.localeformats;
 
+import java.util.Currency;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -50,6 +51,10 @@ public final class LocaleSettings {
             String val = p.getProperty(key);
             if (val != null) v.put(key, val);
         }
+        // Properties.load strips leading whitespace, so "datetime.separator= " arrives empty:
+        // in a file that means the lone space the writer intended. (A system property keeps
+        // its value as given, so an empty one there really means "no separator".)
+        if ("".equals(v.get("datetime.separator"))) v.put("datetime.separator", " ");
         return new LocaleSettings(loc, v);
     }
 
@@ -69,41 +74,81 @@ public final class LocaleSettings {
 
     public char decimalSeparator() { return firstChar(get("number.decimal"), '.'); }
 
-    /** Minus sign; never equal to the decimal or grouping separator. */
+    /**
+     * Minus sign; never equal to the decimal separator or to the grouping symbol actually
+     * installed. A clashing value falls back to '-', or to U+2212 / U+2010 if '-' clashes too.
+     */
     public char minusSign() {
+        char d = decimalSeparator(), g = groupingSymbol();
         char m = firstChar(get("number.minus"), '-');
-        return (m == decimalSeparator() || m == groupingSeparator()) ? '-' : m;
+        if (m != d && m != g) return m;
+        for (char c : new char[] {'-', '\u2212', '\u2010'}) {
+            if (c != d && c != g) return c;
+        }
+        throw new AssertionError("three candidates cannot all clash with two separators");
     }
 
     /** Grouping separator; '\0' means no grouping. Never equal to the decimal separator. */
     public char groupingSeparator() {
         char g = parseGrouping(get("number.grouping"));
-        return g == decimalSeparator() ? '\u00A0' : g;
+        return g == decimalSeparator() ? spaceOtherThanDecimal() : g;
     }
 
     /**
-     * The date-time separator as a quoted SimpleDateFormat literal, so letters in it are printed
-     * as text. An empty value (Properties.load strips a lone space) means the default, one space.
+     * The grouping symbol to put in DecimalFormatSymbols. With no grouping, the symbol is still
+     * printed by patterns that group (and must never be ROOT's ',', which could equal the decimal
+     * separator), so it is a space that differs from the decimal separator.
+     */
+    char groupingSymbol() {
+        char g = groupingSeparator();
+        return g == '\u0000' ? spaceOtherThanDecimal() : g;
+    }
+
+    private char spaceOtherThanDecimal() {
+        return decimalSeparator() == '\u00A0' ? ' ' : '\u00A0';
+    }
+
+    /**
+     * The date-time separator as a SimpleDateFormat pattern fragment that prints only literal text.
+     * A value that already is such a fragment, quoted as SimpleDateFormat requires (e.g. 'T' or
+     * ', '), is used as given; anything else is quoted, so letters in it are printed as text.
+     * An empty value means no separator.
      */
     String dateTimeSeparatorPattern() {
         String sep = get("datetime.separator");
-        if (sep == null || sep.isEmpty()) sep = DEFAULTS.get("datetime.separator");
+        if (sep == null || sep.isEmpty()) return "";
+        if (sep.indexOf('\'') >= 0 && isLiteralOnlyPattern(sep)) return sep;
         return "'" + sep.replace("'", "''") + "'";
     }
 
+    /** True if the pattern is valid and has no unquoted letters, i.e. prints only literal text. */
+    private static boolean isLiteralOnlyPattern(String p) {
+        boolean inQuote = false;
+        for (int i = 0; i < p.length(); i++) {
+            char c = p.charAt(i);
+            if (c == '\'') {
+                if (i + 1 < p.length() && p.charAt(i + 1) == '\'') { i++; continue; }
+                inQuote = !inQuote;
+            } else if (!inQuote && isAsciiLetter(c)) {
+                return false;
+            }
+        }
+        return !inQuote;
+    }
+
     /**
-     * Returns the values without date and time patterns that SimpleDateFormat rejects, warning
-     * about each, so a bad pattern falls back to the earlier or default one instead of throwing.
+     * Returns the values without those that would fail later, warning about each, so a bad value
+     * falls back to the earlier or default one instead of throwing (or warning on every use):
+     * date and time patterns that SimpleDateFormat rejects, and unknown currency codes.
      */
-    static Map<String, String> withoutInvalidPatterns(Map<String, String> values, String origin) {
+    static Map<String, String> withoutInvalidValues(Map<String, String> values, String origin) {
         Map<String, String> v = new TreeMap<>(values);
         v.entrySet().removeIf(e -> {
-            if (!e.getKey().startsWith("date.") && !e.getKey().startsWith("time.")) return false;
             try {
-                checkPattern(e.getValue());
+                check(e.getKey(), e.getValue());
                 return false;
             } catch (IllegalArgumentException ex) {
-                FormatConfig.warn("Invalid pattern " + e.getKey() + "=" + e.getValue() + " in " + origin
+                FormatConfig.warn("Invalid value " + e.getKey() + "=" + e.getValue() + " in " + origin
                         + " (" + ex.getMessage() + "); ignored");
                 return true;
             }
@@ -111,7 +156,16 @@ public final class LocaleSettings {
         return v;
     }
 
-    /** Pattern letters SimpleDateFormat accepts (Java 11 and later). */
+    private static void check(String key, String value) {
+        if (key.startsWith("date.") || key.startsWith("time.")) {
+            checkPattern(value);
+        } else if (key.equals("currency.code") && !value.isBlank()) {
+            // Reads only the JDK's currency data, never a locale provider, so it is safe during load.
+            Currency.getInstance(value.trim());
+        }
+    }
+
+    /** Pattern letters SimpleDateFormat accepts (Java 21). */
     private static final String PATTERN_LETTERS = "GyMdkHmsSEDFwWahKzZYuXL";
 
     /**
@@ -120,17 +174,26 @@ public final class LocaleSettings {
      */
     static void checkPattern(String p) {
         boolean inQuote = false;
+        int xRun = 0;   // consecutive unquoted 'X': SimpleDateFormat allows at most three
         for (int i = 0; i < p.length(); i++) {
             char c = p.charAt(i);
+            if (!inQuote && c == 'X') {
+                if (++xRun >= 4) throw new IllegalArgumentException("invalid ISO 8601 format: length=4");
+                continue;
+            }
+            xRun = 0;
             if (c == '\'') {
                 if (i + 1 < p.length() && p.charAt(i + 1) == '\'') { i++; continue; }
                 inQuote = !inQuote;
-            } else if (!inQuote && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
-                    && PATTERN_LETTERS.indexOf(c) < 0) {
+            } else if (!inQuote && isAsciiLetter(c) && PATTERN_LETTERS.indexOf(c) < 0) {
                 throw new IllegalArgumentException("Illegal pattern character '" + c + "'");
             }
         }
         if (inQuote) throw new IllegalArgumentException("Unterminated quote");
+    }
+
+    private static boolean isAsciiLetter(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
     }
 
     /** Only the keys that were set explicitly. */

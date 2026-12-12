@@ -78,6 +78,37 @@ public final class ScenarioMain {
             case "minus-clash":
                 eq("minus falls back to '-'", "-1" + NBSP + "234" + NBSP + "567,89", number(LV));
                 break;
+            case "grouping-none-compact":
+                // CLDR's compact pattern for lv, with this library's symbols (decimal ',').
+                eq("compact short", "1,5" + NBSP + "milj.", compact(LV, NumberFormat.Style.SHORT, 1_500_000));
+                break;
+            case "grouping-none-country-pattern":
+                // pt-PT puts the currency sign after the number; pt (Brazil) puts it before.
+                Locale ptPt = Locale.forLanguageTag("pt-PT");
+                eq("pt-PT currency pattern", "1234.50" + NBSP + "€", NumberFormat.getCurrencyInstance(ptPt).format(1234.5));
+                break;
+            case "grouping-none-language-configured":
+                // lv is configured too: lv-LV must still get CLDR's lv-LV pattern, not ROOT's.
+                eq("currency without grouping", "1234,50" + NBSP + "€", NumberFormat.getCurrencyInstance(LV).format(1234.5));
+                break;
+            case "quoted-separator":
+                eq("pre-quoted separator used as given", "31.12.2026T14:30",
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, LV).format(date()));
+                break;
+            case "empty-separator":
+                eq("empty separator means none", "31.12.202614:30",
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, LV).format(date()));
+                break;
+            case "bad-iso-zone":
+                eq("XXXX pattern ignored", "14:30", DateFormat.getTimeInstance(DateFormat.SHORT, LV).format(date()));
+                break;
+            case "minus-clash-grouping":
+                eq("minus avoids '-' grouping", "−1-234-567,89", number(LV));
+                break;
+            case "unknown-currency":
+                for (int i = 0; i < 3; i++) NumberFormat.getCurrencyInstance(LV).format(1);
+                eq("preset currency kept", "1" + NBSP + "234,50" + NBSP + "€", NumberFormat.getCurrencyInstance(LV).format(1234.5));
+                break;
             default:
                 throw new IllegalArgumentException("Unknown scenario " + scenario);
         }
@@ -101,6 +132,12 @@ public final class ScenarioMain {
         nf.setMinimumFractionDigits(2);
         nf.setMaximumFractionDigits(2);
         return nf.format(-1234567.891);
+    }
+
+    private static String compact(Locale l, NumberFormat.Style style, long n) {
+        NumberFormat nf = NumberFormat.getCompactNumberInstance(l, style);
+        nf.setMaximumFractionDigits(1);
+        return nf.format(n);
     }
 
     private static String parsed(Date d) {

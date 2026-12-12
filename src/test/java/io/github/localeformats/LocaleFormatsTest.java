@@ -91,7 +91,51 @@ class LocaleFormatsTest {
         runScenario("minus-clash", "-Dlocaleformats.lv-LV.number.minus=,");
     }
 
-    private static void runScenario(String scenario, String... jvmOptions) throws Exception {
+    @Test
+    void groupingNoneSupportsCompactFormats() throws Exception {
+        runScenario("grouping-none-compact", "-Dlocaleformats.lv-LV.number.grouping=none");
+    }
+
+    @Test
+    void groupingNoneKeepsCountrySpecificPatterns() throws Exception {
+        runScenario("grouping-none-country-pattern", "-Dlocaleformats.pt-PT.number.grouping=none");
+    }
+
+    @Test
+    void groupingNoneWithBareLanguageConfiguredToo() throws Exception {
+        runScenario("grouping-none-language-configured",
+                "-Dlocaleformats.lv.number.grouping=none", "-Dlocaleformats.lv-LV.number.grouping=none");
+    }
+
+    @Test
+    void alreadyQuotedSeparatorIsUsedAsGiven() throws Exception {
+        runScenario("quoted-separator", "-Dlocaleformats.lv-LV.datetime.separator='T'");
+    }
+
+    @Test
+    void emptySeparatorFromSystemPropertyMeansNone() throws Exception {
+        runScenario("empty-separator", "-Dlocaleformats.lv-LV.datetime.separator=");
+    }
+
+    @Test
+    void isoZoneRunOfFourIsRejected() throws Exception {
+        String out = runScenario("bad-iso-zone", "-Dlocaleformats.lv-LV.time.short=HH:mm XXXX");
+        assertTrue(out.contains("time.short=HH:mm XXXX"), "expected a warning about time.short:\n" + out);
+    }
+
+    @Test
+    void minusNeverEqualsGroupingSeparator() throws Exception {
+        runScenario("minus-clash-grouping", "-Dlocaleformats.lv-LV.number.grouping=-");
+    }
+
+    @Test
+    void unknownCurrencyCodeWarnsOnce() throws Exception {
+        String out = runScenario("unknown-currency", "-Dlocaleformats.lv-LV.currency.code=EURO");
+        int warnings = out.split("currency.code=EURO", -1).length - 1;
+        assertEquals(1, warnings, "expected exactly one warning:\n" + out);
+    }
+
+    private static String runScenario(String scenario, String... jvmOptions) throws Exception {
         String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
         List<String> cmd = new ArrayList<>();
         cmd.add(java);
@@ -107,6 +151,7 @@ class LocaleFormatsTest {
         assertTrue(p.waitFor(60, TimeUnit.SECONDS), "Scenario " + scenario + " timed out");
         System.out.print(output);
         assertEquals(0, p.exitValue(), "Scenario " + scenario + " failed:" + System.lineSeparator() + output);
+        return output;
     }
 
     /** Surefire exposes the real test classpath; plain IDE runs use java.class.path. */

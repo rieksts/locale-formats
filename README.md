@@ -4,6 +4,9 @@
 number separators per locale in a properties file, and every Java application in the JVM uses them: Tomcat apps,
 BI servers, reports, batch jobs. No code changes in the application.
 
+> **Not a developer?** Read the [plain-language guide](docs/GUIDE.md): what it does, how to
+> install it step by step, and how to change the formats.
+
 ## The problem
 
 On Windows and macOS, Java can read the OS regional settings (custom date format, decimal
@@ -30,7 +33,7 @@ locale it doesn't configure. Month and day names still come from CLDR.
 ## Quick start
 
 ```bash
-mvn verify            # builds target/locale-formats.jar and runs the tests (JDK 11+, Maven 3.6+)
+mvn verify            # builds target/locale-formats.jar and runs the tests (JDK 21+, Maven 3.6+)
 
 java -Djava.locale.providers=SPI,CLDR -cp target/locale-formats.jar:your-app.jar com.example.App
 ```
@@ -134,7 +137,7 @@ with the prefix `[locale-formats]` and never stop the JVM.
 | `locale` | (required in files) | `lv-LV` |
 | `date.short` / `date.medium` / `date.long` / `date.full` | ISO-style | `dd.MM.yyyy` |
 | `time.short` / `time.medium` / `time.long` / `time.full` | `HH:mm` ... | `HH:mm:ss` |
-| `datetime.separator` | one space | `T`, `, ` (printed as literal text; write a lone space as `\ ` in a file) |
+| `datetime.separator` | one space | `T`, `, ` (printed as literal text; a value already quoted as SimpleDateFormat literal text, such as `'T'`, is used as given; in a file an empty value means one space, in a `-D` property no separator) |
 | `number.decimal` | `.` | `,` |
 | `number.grouping` | `nbsp` | `space`, `narrow-nbsp`, `dot`, `comma`, `apostrophe`, `none`, or any character |
 | `number.minus` | `-` | |
@@ -142,10 +145,11 @@ with the prefix `[locale-formats]` and never stop the JVM.
 
 Patterns use [SimpleDateFormat](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/text/SimpleDateFormat.html) syntax.
 If grouping equals the decimal separator, grouping falls back to a non-breaking space; a minus
-sign equal to either separator falls back to `-`. With `number.grouping=none`, number formats
-for that locale take their patterns from the bare language (e.g. `lv`) with grouping turned off.
-An invalid date or time pattern is ignored with a warning, and the earlier or default pattern is
-used. Locale tags must be language plus optional country (`lv-LV`); tags with a script or variant
+sign equal to either separator falls back to `-` (or `−` if `-` is a separator). With
+`number.grouping=none`, number formats for that locale keep CLDR's patterns for that locale
+(currency sign placement, percent, compact forms) with grouping turned off. An invalid date or
+time pattern, or an unknown `currency.code`, is ignored with one warning at startup, and the
+earlier or default value is used. Locale tags must be language plus optional country (`lv-LV`); tags with a script or variant
 (`sr-Latn-RS`) are ignored with a warning.
 
 ### Example: decimal dot and ISO dates for Latvia
@@ -171,7 +175,7 @@ number.grouping=space
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `build` (`ci.yml`) | Every push and pull request | `mvn verify` on Linux, Windows and macOS with Java 11, 17 and 21 |
+| `build` (`ci.yml`) | Every push and pull request | `mvn verify` on Linux, Windows and macOS with Java 21 and 25 |
 | `release` (`release.yml`) | A tag `v*` is pushed | Builds the JAR and publishes a GitHub Release with the JAR and its SHA-256 checksum |
 | `codeql` (`codeql.yml`) | Pushes and PRs to `main`, and weekly | Security scan; findings appear under the Security tab |
 | Dependabot (`dependabot.yml`) | Weekly | Opens pull requests for updated GitHub Actions, Maven plugins and JUnit |
@@ -191,8 +195,8 @@ the formats (national standard, Windows default). Run `mvn verify` before openin
 
 ## Project status
 
-0.1.0-SNAPSHOT. Maven build, compiled to Java 11 bytecode. Tests pass on OpenJDK 21 on Linux;
-CI covers Java 11, 17 and 21 on Linux, Windows and macOS.
+0.1.0-SNAPSHOT. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
+CI covers Java 21 and 25 on Linux, Windows and macOS.
 
 Tip: run `mvn wrapper:wrapper` once and commit the generated `mvnw` files, so contributors can
 build with `./mvnw verify` without installing Maven.
