@@ -1,0 +1,40 @@
+name: release
+
+# Push a tag like v0.1.0 to build the JAR and publish a GitHub Release with it.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mvn -B -ntp -Drevision="$VERSION" verify
+          cp target/locale-formats.jar "locale-formats-$VERSION.jar"
+          sha256sum "locale-formats-$VERSION.jar" > "locale-formats-$VERSION.jar.sha256"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "locale-formats-$VERSION.jar" \
+            "locale-formats-$VERSION.jar.sha256" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

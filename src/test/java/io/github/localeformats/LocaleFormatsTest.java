@@ -1,0 +1,75 @@
+package io.github.localeformats;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Each scenario runs {@link ScenarioMain} in a fresh JVM, because Java reads
+ * {@code java.locale.providers} and this library reads its configuration once per JVM.
+ */
+class LocaleFormatsTest {
+
+    @Test
+    void bundledLatvianPreset() throws Exception {
+        runScenario("preset");
+    }
+
+    @Test
+    void decimalDotFromSystemProperty() throws Exception {
+        runScenario("decimal-dot", "-Dlocaleformats.lv-LV.number.decimal=.");
+    }
+
+    @Test
+    void externalConfigFileOverridesSingleKeys() throws Exception {
+        String file = Paths.get("examples", "company-overrides.properties").toAbsolutePath().toString();
+        runScenario("external-file", "-Dlocaleformats.config=" + file);
+    }
+
+    @Test
+    void restrictedLocalesFallBackToCldr() throws Exception {
+        runScenario("restricted", "-Dlocaleformats.locales=xx-XX");
+    }
+
+    @Test
+    void groupingNeverEqualsDecimalSeparator() throws Exception {
+        runScenario("separator-clash",
+                "-Dlocaleformats.lv-LV.number.decimal=.", "-Dlocaleformats.lv-LV.number.grouping=dot");
+    }
+
+    @Test
+    void newLocaleFromSystemPropertiesOnly() throws Exception {
+        runScenario("new-locale", "-Dlocaleformats.en-LV.date.short=dd/MM/yyyy");
+    }
+
+    private static void runScenario(String scenario, String... jvmOptions) throws Exception {
+        String java = Paths.get(System.getProperty("java.home"), "bin", "java").toString();
+        List<String> cmd = new ArrayList<>();
+        cmd.add(java);
+        cmd.add("-Djava.locale.providers=SPI,CLDR");
+        cmd.addAll(Arrays.asList(jvmOptions));
+        cmd.add("-cp");
+        cmd.add(testClassPath());
+        cmd.add(ScenarioMain.class.getName());
+        cmd.add(scenario);
+
+        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue(p.waitFor(60, TimeUnit.SECONDS), "Scenario " + scenario + " timed out");
+        System.out.print(output);
+        assertEquals(0, p.exitValue(), "Scenario " + scenario + " failed:" + System.lineSeparator() + output);
+    }
+
+    /** Surefire exposes the real test classpath; plain IDE runs use java.class.path. */
+    private static String testClassPath() {
+        String cp = System.getProperty("surefire.test.class.path");
+        return (cp == null || cp.isBlank()) ? System.getProperty("java.class.path") : cp;
+    }
+}
