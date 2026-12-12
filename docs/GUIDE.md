@@ -50,19 +50,89 @@ You probably do if any of these is true:
 
 ## Step 1: Get the file
 
-You need one file called **`locale-formats.jar`**.
+You need one file from the project's **Releases** page on GitHub:
+<https://github.com/rieksts/locale-formats/releases>
 
-- Download it from the project's **Releases** page on GitHub:
-  <https://github.com/rieksts/locale-formats/releases>
-- If the Releases page is empty, ask a developer to build it (see "Build it yourself" at the
-  end of this guide).
+On that page the file name **includes the version**, for example `locale-formats-0.1.2.jar`.
+Next to it is a small file `locale-formats-0.1.2.jar.sha256`, which lets you check that the
+download is complete and unchanged. The rest of this guide uses the fixed name
+`locale-formats.jar`, so after downloading you give the file that name (see Step 2 for why).
+
+The commands below download version 0.1.2, check it and set up the fixed name in one go. For a
+newer version, change only the first line.
+
+**Linux:**
+
+```bash
+V=0.1.2
+sudo mkdir -p /opt/locale-formats && cd /opt/locale-formats
+sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar
+sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar.sha256
+sha256sum -c locale-formats-$V.jar.sha256
+sudo chmod 644 locale-formats-$V.jar
+sudo ln -sfn locale-formats-$V.jar locale-formats.jar
+```
+
+`sha256sum -c` must print `locale-formats-0.1.2.jar: OK`. If it prints `FAILED`, delete the file
+and download it again. The last line creates `locale-formats.jar` as a *link* (a shortcut) that
+points to the versioned file.
+
+**Windows (PowerShell, run as administrator):**
+
+```powershell
+$V = "0.1.2"
+New-Item -ItemType Directory -Force C:\locale-formats | Out-Null
+Set-Location C:\locale-formats
+$base = "https://github.com/rieksts/locale-formats/releases/download/v$V"
+Invoke-WebRequest "$base/locale-formats-$V.jar" -OutFile "locale-formats-$V.jar" -UseBasicParsing
+Invoke-WebRequest "$base/locale-formats-$V.jar.sha256" -OutFile "locale-formats-$V.jar.sha256" -UseBasicParsing
+$expected = (-split (Get-Content "locale-formats-$V.jar.sha256" -Raw))[0]
+$actual = (Get-FileHash "locale-formats-$V.jar" -Algorithm SHA256).Hash
+if ($actual -eq $expected) { "OK" } else { "MISMATCH: do not use this file" }
+Copy-Item "locale-formats-$V.jar" C:\locale-formats\locale-formats.jar -Force
+```
+
+The check must print `OK`. On Windows no link is needed: the last line simply copies the file to
+`C:\locale-formats\locale-formats.jar`. Keep the versioned file too; you need it to go back to
+this version later.
+
+**Servers without internet access:** download both files on your own PC from the Releases page,
+then copy them to the server. For Linux, for example:
+
+```bash
+scp locale-formats-0.1.2.jar locale-formats-0.1.2.jar.sha256 you@your-server:/tmp/
+```
+
+Then, on the server, move them into the folder and run the remaining commands from above:
+
+```bash
+V=0.1.2
+sudo mkdir -p /opt/locale-formats
+sudo mv /tmp/locale-formats-$V.jar /tmp/locale-formats-$V.jar.sha256 /opt/locale-formats/
+cd /opt/locale-formats
+sha256sum -c locale-formats-$V.jar.sha256
+sudo chmod 644 locale-formats-$V.jar
+sudo ln -sfn locale-formats-$V.jar locale-formats.jar
+```
+
+For a Windows server, copy the two files to `C:\locale-formats` (for example through a shared
+folder or Remote Desktop) and run the Windows commands from `$expected = ...` onwards.
+
+If the Releases page is empty, ask a developer to build the file (see "Build it yourself" at the
+end of this guide).
 
 ## Step 2: Put it in a fixed place
 
-Create a folder and copy the file into it. Use a folder that won't be cleaned up or moved:
+The file must be in a folder that won't be cleaned up or moved, under a name that does not
+change. After Step 1 it is here:
 
 - Windows: `C:\locale-formats\locale-formats.jar`
-- Linux: `/opt/locale-formats/locale-formats.jar`
+- Linux: `/opt/locale-formats/locale-formats.jar` (a link to `locale-formats-0.1.2.jar`)
+
+**Why the fixed name matters:** the start-up settings in Step 3 (`setenv.sh` or `setenv.bat`,
+or the Tomcat settings program) contain this path. Because the name never changes, you never
+have to edit those settings again when you upgrade. You only replace the file, or on Linux
+point the link to the new file (see "Upgrading to a new version").
 
 > **Important:** do not put it into the program's own folders, such as `lib` or `WEB-INF\lib`.
 > Java will not pick it up there.
@@ -116,15 +186,37 @@ Give the program's supplier or your developer this text. They will know where it
 
 ## Step 4: Check that it works
 
-Open a command window on the server and run, using your own folder:
+Run the built-in check on the server. It prints the settings locale-formats found and how Java
+now shows dates and numbers.
+
+**Linux:**
+
+```bash
+java -Djava.locale.providers=SPI,CLDR -jar /opt/locale-formats/locale-formats.jar lv-LV
+```
+
+**Windows (PowerShell):**
+
+```powershell
+java "-Djava.locale.providers=SPI,CLDR" -jar C:\locale-formats\locale-formats.jar lv-LV
+```
+
+(In PowerShell the `-D...` part must be in quotes, otherwise PowerShell splits it at the comma.)
+
+If you get `java: command not found` (Linux) or `'java' is not recognized` (Windows), type the
+full path to the Java the program uses instead of `java`, for example
+`/usr/lib/jvm/java-21-openjdk/bin/java` or `& "C:\Program Files\Java\jdk-21\bin\java.exe"` in
+PowerShell. For Tomcat on Windows, the **Java** tab of the settings program shows which Java that
+is. If you get `Unable to access jarfile`, see "If something doesn't work" below.
+
+Under `Sources:` you should see:
 
 ```
-java -Djava.locale.providers=SPI,CLDR -jar C:\locale-formats\locale-formats.jar lv-LV
+  preset lv-LV.properties -> lv-LV
 ```
 
-If Windows says `'java' is not recognized`, type the full path to the Java the program uses
-instead of `java`, for example `"C:\Program Files\Java\jdk-21\bin\java.exe"`. For Tomcat, the
-**Java** tab of the settings program shows which Java that is.
+This means the built-in Latvian formats were found. If you use your own settings file (see
+"Changing the formats"), it is listed here too.
 
 At the end of the output you should see lines like these:
 
@@ -138,8 +230,12 @@ At the end of the output you should see lines like these:
   currency          1␣234,50␣€
 ```
 
-The `␣` sign marks a space that never breaks across lines. In the program it looks like a normal
-space.
+The `␣` sign marks a non-breaking space: a space that never breaks across lines. The check
+prints it as `␣` so you can see it. In the program it looks like a normal space.
+
+Near the top, lines such as `default locale (FORMAT)  = en-US` are fine. They show the
+server's own default language, and do not need to be `lv-LV`: the check above asks for `lv-LV`
+directly, and so do programs that show Latvian to their users.
 
 If you see this line, the `-Djava.locale.providers=SPI,CLDR` part is missing:
 
@@ -148,6 +244,50 @@ WARNING: start Java with -Djava.locale.providers=SPI,CLDR or these settings are 
 ```
 
 Finally, open the program itself and look at a screen or report that shows dates.
+
+---
+
+## Upgrading to a new version
+
+Java reads `locale-formats.jar` only when it starts, so an upgrade always ends with a restart.
+
+**Linux:**
+
+1. Download and check the new version, exactly as in Step 1, with the new version number in the
+   first line (for example `V=0.1.3`). The last command, `ln -sfn`, points `locale-formats.jar`
+   to the new file. The old file stays in the folder.
+2. Check where the link points:
+   ```bash
+   ls -l /opt/locale-formats
+   ```
+   You should see `locale-formats.jar -> locale-formats-0.1.3.jar`.
+3. Restart Tomcat.
+4. Run the check from Step 4.
+
+**Windows:**
+
+1. Download and check the new version with the commands from Step 1, but **without the last
+   line** (`Copy-Item ...`).
+2. Stop the Tomcat service. Windows does not allow replacing the file while Tomcat uses it.
+3. Run the `Copy-Item` line from Step 1.
+4. Start the Tomcat service, and run the check from Step 4.
+
+**Going back to the old version (rollback):** point the link back to the old file, then restart
+Tomcat. On Linux:
+
+```bash
+cd /opt/locale-formats
+sudo ln -sfn locale-formats-0.1.2.jar locale-formats.jar
+```
+
+On Windows, stop Tomcat, then copy the old file over the fixed name and start Tomcat again:
+
+```powershell
+Copy-Item C:\locale-formats\locale-formats-0.1.2.jar C:\locale-formats\locale-formats.jar -Force
+```
+
+Because the settings in Step 3 always use the fixed name, they never change during an upgrade or
+a rollback.
 
 ---
 
@@ -274,6 +414,29 @@ The pattern is `-Dlocaleformats.` + language-country + `.` + setting name + `=` 
 | `Could not read ...` in the log | The settings file path is wrong | Check the path in `-Dlocaleformats.config=` |
 | `Invalid locale tag ...` in the log | Language and country were written wrongly | Use a dash and the right case: `lv-LV`, not `lv_LV` or `LV-lv` |
 | `Invalid pattern ...` in the log | The date format contains a letter Java doesn't know | Check the letters against the date table above. Put words in single quotes |
+| `Error: Unable to access jarfile ...` when running the check | Java cannot find or open the file at that path | See below |
+
+**"Unable to access jarfile".** Java looked for the file at the path you typed and could not
+open it. Check these, in order:
+
+- **Wrong name.** The downloaded file is called `locale-formats-0.1.2.jar`, not
+  `locale-formats.jar`. Create the fixed name as in Step 1 (the `ln -sfn` line on Linux, the
+  `Copy-Item` line on Windows).
+- **Missing file.** Look at what is really in the folder: `ls -l /opt/locale-formats` on Linux,
+  `Get-ChildItem C:\locale-formats` on Windows. On Linux, a link to a file that is not there is
+  shown in `ls -l` but still gives this error; run the Step 1 commands again.
+- **Permissions (Linux).** The user that runs Java (for Tomcat often `tomcat`) must be able to
+  open the folder and read the file. `ls -l` should show `-rw-r--r--` for the file. Fix it with:
+  ```bash
+  sudo chmod 755 /opt/locale-formats
+  sudo chmod 644 /opt/locale-formats/locale-formats-*.jar
+  ```
+- **Linux path on Windows, or the other way round.** `/opt/locale-formats/...` works only on
+  Linux, `C:\locale-formats\...` only on Windows.
+
+Tomcat itself does not show this error: if the path in Step 3 is wrong, Java quietly ignores it
+and the formats simply don't change. That is why it is worth running the check with exactly the
+path you put into Step 3.
 
 **Where is the log?** For Tomcat on Windows, look in Tomcat's `logs` folder for a file named like
 `tomcat10-stderr.2026-12-12.log`. For Tomcat on Linux, look at `logs/catalina.out`. For other

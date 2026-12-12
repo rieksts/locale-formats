@@ -30,7 +30,25 @@ Java's standard Locale Service Provider Interface (`java.text.spi.DateFormatProv
 `-Djava.locale.providers=SPI,CLDR`, Java asks this JAR first and falls back to CLDR for every
 locale it doesn't configure. Month and day names still come from CLDR.
 
-## Quick start
+## Install from a release
+
+Each [GitHub Release](https://github.com/rieksts/locale-formats/releases) has
+`locale-formats-<version>.jar` and its `.sha256` checksum. Download both, verify, and link the
+versioned file to the stable name `locale-formats.jar` that the Tomcat settings below use:
+
+```bash
+V=0.1.2
+sudo mkdir -p /opt/locale-formats && cd /opt/locale-formats
+sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar
+sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar.sha256
+sha256sum -c locale-formats-$V.jar.sha256
+sudo chmod 644 locale-formats-$V.jar
+sudo ln -sfn locale-formats-$V.jar locale-formats.jar
+```
+
+Windows (PowerShell), offline servers, upgrade and rollback: see the [guide](docs/GUIDE.md).
+
+## Quick start (build from source)
 
 ```bash
 mvn verify            # builds target/locale-formats.jar and runs the tests (JDK 21+, Maven 3.6+)
@@ -190,8 +208,8 @@ number.grouping=space
 To publish a release:
 
 ```bash
-git tag v0.1.2
-git push origin v0.1.2
+git tag -a vX.Y.Z -m "locale-formats X.Y.Z"
+git push origin vX.Y.Z
 ```
 
 ## Contributing presets
@@ -202,8 +220,8 @@ the formats (national standard, Windows default). Run `mvn verify` before openin
 
 ## Project status
 
-0.1.2-SNAPSHOT. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
-CI covers Java 21 and 25 on Linux, Windows and macOS.
+Latest release: 0.1.2. Development version: 0.1.3-SNAPSHOT. Maven build, requires Java 21 or
+newer. Tests pass on Java 25 on Windows; CI covers Java 21 and 25 on Linux, Windows and macOS.
 
 Tip: run `mvn wrapper:wrapper` once and commit the generated `mvnw` files, so contributors can
 build with `./mvnw verify` without installing Maven.
