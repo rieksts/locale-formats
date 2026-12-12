@@ -146,12 +146,30 @@ class LocaleFormatsTest {
         cmd.add(ScenarioMain.class.getName());
         cmd.add(scenario);
 
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-        String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        assertTrue(p.waitFor(60, TimeUnit.SECONDS), "Scenario " + scenario + " timed out");
-        System.out.print(output);
-        assertEquals(0, p.exitValue(), "Scenario " + scenario + " failed:" + System.lineSeparator() + output);
-        return output;
+        Path outputFile = Files.createTempFile("locale-formats-", ".log");
+        Process p = null;
+        try {
+            p = new ProcessBuilder(cmd)
+                    .redirectErrorStream(true)
+                    .redirectOutput(outputFile.toFile())
+                    .start();
+            boolean completed = p.waitFor(60, TimeUnit.SECONDS);
+            if (!completed) {
+                p.destroyForcibly();
+                p.waitFor();
+            }
+
+            String output = new String(Files.readAllBytes(outputFile), StandardCharsets.UTF_8);
+            System.out.print(output);
+            assertTrue(completed, "Scenario " + scenario + " timed out:" + System.lineSeparator() + output);
+            assertEquals(0, p.exitValue(), "Scenario " + scenario + " failed:" + System.lineSeparator() + output);
+            return output;
+        } finally {
+            if (p != null && p.isAlive()) {
+                p.destroyForcibly();
+            }
+            Files.deleteIfExists(outputFile);
+        }
     }
 
     /** Surefire exposes the real test classpath; plain IDE runs use java.class.path. */

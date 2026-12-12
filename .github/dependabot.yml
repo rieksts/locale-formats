@@ -8,6 +8,9 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    commit-message:
+      prefix: "ci"
+    labels: ["dependencies", "github-actions"]
 
   - package-ecosystem: maven
     directory: /
@@ -16,3 +19,6 @@ updates:
     groups:
       maven:
         patterns: ["*"]
+    commit-message:
+      prefix: "deps"
+    labels: ["dependencies", "maven"]
