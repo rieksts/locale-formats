@@ -149,8 +149,12 @@ sign equal to either separator falls back to `-` (or `−` if `-` is a separator
 `number.grouping=none`, number formats for that locale keep CLDR's patterns for that locale
 (currency sign placement, percent, compact forms) with grouping turned off. An invalid date or
 time pattern, or an unknown `currency.code`, is ignored with one warning at startup, and the
-earlier or default value is used. Locale tags must be language plus optional country (`lv-LV`); tags with a script or variant
-(`sr-Latn-RS`) are ignored with a warning.
+earlier or default value is used. Locale tags are parsed strictly as BCP 47 and must be a language
+with an optional region (`lv-LV`); malformed tags, scripts, variants, and extensions are ignored
+with a warning. A file with a duplicate `locale` key is rejected, and unexpected property keys
+warn and are ignored. Decimal and minus separators must be one non-whitespace BMP character;
+grouping may also be one whitespace BMP character or a documented name such as `nbsp` or `space`.
+Control characters and supplementary Unicode characters are not supported as numeric separators.
 
 ### Example: decimal dot and ISO dates for Latvia
 

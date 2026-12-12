@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IllformedLocaleException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -145,7 +146,14 @@ public final class FormatConfig {
         }
         for (Map.Entry<String, Map<String, String>> e : byTag.entrySet()) {
             String origin = "system properties localeformats." + e.getKey() + ".*";
-            Locale key = keyFor(Locale.forLanguageTag(e.getKey()), origin);
+            Locale parsed;
+            try {
+                parsed = parseLocaleTag(e.getKey());
+            } catch (IllegalArgumentException ex) {
+                warn("Invalid locale tag in " + origin + " (" + ex.getMessage() + "); ignored");
+                continue;
+            }
+            Locale key = keyFor(parsed, origin);
             if (key == null) continue;
             merge(map, key, LocaleSettings.withoutInvalidValues(e.getValue(), origin));
             SOURCES.add(origin + " -> " + key.toLanguageTag());
@@ -158,7 +166,14 @@ public final class FormatConfig {
         List<Locale> keep = new ArrayList<>();
         for (String t : only.split(",")) {
             if (t.isBlank()) continue;
-            Locale key = keyFor(Locale.forLanguageTag(t.trim()), "localeformats.locales");
+            Locale parsed;
+            try {
+                parsed = parseLocaleTag(t.trim());
+            } catch (IllegalArgumentException ex) {
+                warn("Invalid locale tag in localeformats.locales (" + ex.getMessage() + "); ignored");
+                continue;
+            }
+            Locale key = keyFor(parsed, "localeformats.locales");
             if (key != null) keep.add(key);
         }
         map.keySet().retainAll(keep);
@@ -182,12 +197,20 @@ public final class FormatConfig {
             warn("Invalid locale tag in " + origin + " (use a BCP 47 tag such as lv-LV); ignored");
             return null;
         }
-        if (!base.getScript().isEmpty() || !base.getVariant().isEmpty()) {
+        if (!base.getScript().isEmpty() || !base.getVariant().isEmpty() || loc.hasExtensions()) {
             warn("Locale " + base.toLanguageTag() + " in " + origin
-                    + " has a script or variant, which is not supported; ignored");
+                    + " has a script, variant, or extension, which is not supported; ignored");
             return null;
         }
         return languageAndCountry(base);
+    }
+
+    static Locale parseLocaleTag(String tag) {
+        try {
+            return new Locale.Builder().setLanguageTag(tag).build();
+        } catch (IllformedLocaleException e) {
+            throw new IllegalArgumentException("malformed BCP 47 tag", e);
+        }
     }
 
     private static void put(Map<Locale, LocaleSettings> map, LocaleSettings s, String origin) {
@@ -203,12 +226,29 @@ public final class FormatConfig {
         map.put(key, base == null ? new LocaleSettings(key, overrides) : base.with(overrides));
     }
 
-    private static LocaleSettings read(InputStream in, String origin) throws IOException {
-        Properties p = new Properties();
+    static LocaleSettings read(InputStream in, String origin) throws IOException {
+        Properties p = new ConfigProperties();
         try (Reader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
             p.load(r);
         }
+        if (((ConfigProperties) p).hasDuplicateLocale()) {
+            throw new IllegalArgumentException("Duplicate 'locale' key in " + origin);
+        }
         return LocaleSettings.fromProperties(p, origin);
+    }
+
+    private static final class ConfigProperties extends Properties {
+        private boolean duplicateLocale;
+
+        @Override
+        public synchronized Object put(Object key, Object value) {
+            if ("locale".equals(key) && containsKey(key)) duplicateLocale = true;
+            return super.put(key, value);
+        }
+
+        boolean hasDuplicateLocale() {
+            return duplicateLocale;
+        }
     }
 
     static void warn(String msg) {

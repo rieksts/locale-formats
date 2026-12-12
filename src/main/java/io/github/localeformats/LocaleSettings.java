@@ -42,11 +42,21 @@ public final class LocaleSettings {
         if (tag == null || tag.isBlank()) {
             throw new IllegalArgumentException("Missing 'locale' key in " + origin);
         }
-        Locale loc = Locale.forLanguageTag(tag.trim());
+        Locale loc;
+        try {
+            loc = FormatConfig.parseLocaleTag(tag.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid locale '" + tag + "' in " + origin, e);
+        }
         if (loc.getLanguage().isEmpty()) {
             throw new IllegalArgumentException("Invalid locale '" + tag + "' in " + origin);
         }
         Map<String, String> v = new TreeMap<>();
+        for (String key : p.stringPropertyNames()) {
+            if (!key.equals("locale") && !DEFAULTS.containsKey(key)) {
+                FormatConfig.warn("Unexpected property key '" + key + "' in " + origin + "; ignored");
+            }
+        }
         for (String key : DEFAULTS.keySet()) {
             String val = p.getProperty(key);
             if (val != null) v.put(key, val);
@@ -162,6 +172,45 @@ public final class LocaleSettings {
         } else if (key.equals("currency.code") && !value.isBlank()) {
             // Reads only the JDK's currency data, never a locale provider, so it is safe during load.
             Currency.getInstance(value.trim());
+        } else if (key.equals("number.decimal") || key.equals("number.minus")) {
+            checkSeparator(key, value, false);
+        } else if (key.equals("number.grouping")) {
+            checkGrouping(value);
+        }
+    }
+
+    private static void checkGrouping(String value) {
+        switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "nbsp":
+            case "narrow-nbsp":
+            case "space":
+            case "dot":
+            case "comma":
+            case "apostrophe":
+            case "none":
+                return;
+            default:
+                checkSeparator("number.grouping", value, true);
+        }
+    }
+
+    private static void checkSeparator(String key, String value, boolean whitespaceAllowed) {
+        if (value.isEmpty()) return;
+        if (value.length() != 1 || Character.isSurrogate(value.charAt(0))) {
+            throw new IllegalArgumentException("expected one supported BMP character");
+        }
+        char separator = value.charAt(0);
+        int type = Character.getType(separator);
+        if (Character.isISOControl(separator)
+                || type == Character.FORMAT
+                || type == Character.UNASSIGNED
+                || type == Character.PRIVATE_USE
+                || type == Character.LINE_SEPARATOR
+                || type == Character.PARAGRAPH_SEPARATOR) {
+            throw new IllegalArgumentException("unsupported Unicode separator character");
+        }
+        if (!whitespaceAllowed && (Character.isWhitespace(separator) || Character.isSpaceChar(separator))) {
+            throw new IllegalArgumentException(key + " cannot be whitespace");
         }
     }
 
