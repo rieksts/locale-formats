@@ -6,6 +6,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
 /**
  * Diagnostics: {@code java -Djava.locale.providers=SPI,CLDR -jar locale-formats.jar [tag ...]}
@@ -22,7 +23,12 @@ public final class Main {
         if (!providers.toUpperCase(Locale.ROOT).startsWith("SPI")) {
             System.out.println("WARNING: start Java with -Djava.locale.providers=SPI,CLDR or these settings are ignored.");
         }
-        System.out.println("default locale        = " + Locale.getDefault().toLanguageTag());
+        System.out.println("default locale (FORMAT)  = "
+                + Locale.getDefault(Locale.Category.FORMAT).toLanguageTag());
+        System.out.println("default locale (DISPLAY) = "
+                + Locale.getDefault(Locale.Category.DISPLAY).toLanguageTag());
+        System.out.println("effective timezone       = " + TimeZone.getDefault().getID());
+        System.out.println("java.class.path          = " + System.getProperty("java.class.path"));
         System.out.println();
         System.out.println("Sources:");
         for (String s : FormatConfig.sources()) System.out.println("  " + s);

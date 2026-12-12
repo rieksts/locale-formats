@@ -44,6 +44,9 @@ Check what the JVM will do:
 java -Djava.locale.providers=SPI,CLDR -jar target/locale-formats.jar lv-LV
 ```
 
+The diagnostics include the FORMAT and DISPLAY default locales, effective timezone, and JVM
+classpath.
+
 ### Tomcat
 
 The JAR must be on the JVM classpath (not `$CATALINA_HOME/lib`, not `WEB-INF/lib`).
