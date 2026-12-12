@@ -215,7 +215,7 @@ public final class LocaleSettings {
     }
 
     /** Pattern letters SimpleDateFormat accepts (Java 21). */
-    private static final String PATTERN_LETTERS = "GyMdkHmsSEDFwWahKzZYuXL";
+    static final String PATTERN_LETTERS = "GyMdkHmsSEDFwWahKzZYuXL";
 
     /**
      * Applies SimpleDateFormat's syntax rules without constructing one: that would ask the locale
