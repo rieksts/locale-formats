@@ -220,8 +220,8 @@ the formats (national standard, Windows default). Run `mvn verify` before openin
 
 ## Project status
 
-Latest release: 0.1.3. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
-CI covers Java 21 and 25 on Linux, Windows and macOS.
+Latest release: 0.1.3. Development version: 0.1.4-SNAPSHOT. Maven build, requires Java 21 or
+newer. Tests pass on Java 25 on Windows; CI covers Java 21 and 25 on Linux, Windows and macOS.
 
 Tip: run `mvn wrapper:wrapper` once and commit the generated `mvnw` files, so contributors can
 build with `./mvnw verify` without installing Maven.
