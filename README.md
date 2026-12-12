@@ -37,7 +37,7 @@ Each [GitHub Release](https://github.com/rieksts/locale-formats/releases) has
 versioned file to the stable name `locale-formats.jar` that the Tomcat settings below use:
 
 ```bash
-V=0.1.2
+V=0.1.3
 sudo mkdir -p /opt/locale-formats && cd /opt/locale-formats
 sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar
 sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar.sha256
@@ -220,8 +220,8 @@ the formats (national standard, Windows default). Run `mvn verify` before openin
 
 ## Project status
 
-Latest release: 0.1.2. Development version: 0.1.3-SNAPSHOT. Maven build, requires Java 21 or
-newer. Tests pass on Java 25 on Windows; CI covers Java 21 and 25 on Linux, Windows and macOS.
+Latest release: 0.1.3. Maven build, requires Java 21 or newer. Tests pass on Java 25 on Windows;
+CI covers Java 21 and 25 on Linux, Windows and macOS.
 
 Tip: run `mvn wrapper:wrapper` once and commit the generated `mvnw` files, so contributors can
 build with `./mvnw verify` without installing Maven.

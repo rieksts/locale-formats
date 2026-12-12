@@ -53,18 +53,18 @@ You probably do if any of these is true:
 You need one file from the project's **Releases** page on GitHub:
 <https://github.com/rieksts/locale-formats/releases>
 
-On that page the file name **includes the version**, for example `locale-formats-0.1.2.jar`.
-Next to it is a small file `locale-formats-0.1.2.jar.sha256`, which lets you check that the
+On that page the file name **includes the version**, for example `locale-formats-0.1.3.jar`.
+Next to it is a small file `locale-formats-0.1.3.jar.sha256`, which lets you check that the
 download is complete and unchanged. The rest of this guide uses the fixed name
 `locale-formats.jar`, so after downloading you give the file that name (see Step 2 for why).
 
-The commands below download version 0.1.2, check it and set up the fixed name in one go. For a
+The commands below download version 0.1.3, check it and set up the fixed name in one go. For a
 newer version, change only the first line.
 
 **Linux:**
 
 ```bash
-V=0.1.2
+V=0.1.3
 sudo mkdir -p /opt/locale-formats && cd /opt/locale-formats
 sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar
 sudo curl -fLO https://github.com/rieksts/locale-formats/releases/download/v$V/locale-formats-$V.jar.sha256
@@ -73,14 +73,14 @@ sudo chmod 644 locale-formats-$V.jar
 sudo ln -sfn locale-formats-$V.jar locale-formats.jar
 ```
 
-`sha256sum -c` must print `locale-formats-0.1.2.jar: OK`. If it prints `FAILED`, delete the file
+`sha256sum -c` must print `locale-formats-0.1.3.jar: OK`. If it prints `FAILED`, delete the file
 and download it again. The last line creates `locale-formats.jar` as a *link* (a shortcut) that
 points to the versioned file.
 
 **Windows (PowerShell, run as administrator):**
 
 ```powershell
-$V = "0.1.2"
+$V = "0.1.3"
 New-Item -ItemType Directory -Force C:\locale-formats | Out-Null
 Set-Location C:\locale-formats
 $base = "https://github.com/rieksts/locale-formats/releases/download/v$V"
@@ -100,13 +100,13 @@ this version later.
 then copy them to the server. For Linux, for example:
 
 ```bash
-scp locale-formats-0.1.2.jar locale-formats-0.1.2.jar.sha256 you@your-server:/tmp/
+scp locale-formats-0.1.3.jar locale-formats-0.1.3.jar.sha256 you@your-server:/tmp/
 ```
 
 Then, on the server, move them into the folder and run the remaining commands from above:
 
 ```bash
-V=0.1.2
+V=0.1.3
 sudo mkdir -p /opt/locale-formats
 sudo mv /tmp/locale-formats-$V.jar /tmp/locale-formats-$V.jar.sha256 /opt/locale-formats/
 cd /opt/locale-formats
@@ -127,7 +127,7 @@ The file must be in a folder that won't be cleaned up or moved, under a name tha
 change. After Step 1 it is here:
 
 - Windows: `C:\locale-formats\locale-formats.jar`
-- Linux: `/opt/locale-formats/locale-formats.jar` (a link to `locale-formats-0.1.2.jar`)
+- Linux: `/opt/locale-formats/locale-formats.jar` (a link to `locale-formats-0.1.3.jar`)
 
 **Why the fixed name matters:** the start-up settings in Step 3 (`setenv.sh` or `setenv.bat`,
 or the Tomcat settings program) contain this path. Because the name never changes, you never
@@ -254,13 +254,13 @@ Java reads `locale-formats.jar` only when it starts, so an upgrade always ends w
 **Linux:**
 
 1. Download and check the new version, exactly as in Step 1, with the new version number in the
-   first line (for example `V=0.1.3`). The last command, `ln -sfn`, points `locale-formats.jar`
+   first line (for example `V=0.1.4`). The last command, `ln -sfn`, points `locale-formats.jar`
    to the new file. The old file stays in the folder.
 2. Check where the link points:
    ```bash
    ls -l /opt/locale-formats
    ```
-   You should see `locale-formats.jar -> locale-formats-0.1.3.jar`.
+   You should see `locale-formats.jar -> locale-formats-0.1.4.jar`.
 3. Restart Tomcat.
 4. Run the check from Step 4.
 
@@ -419,7 +419,7 @@ The pattern is `-Dlocaleformats.` + language-country + `.` + setting name + `=` 
 **"Unable to access jarfile".** Java looked for the file at the path you typed and could not
 open it. Check these, in order:
 
-- **Wrong name.** The downloaded file is called `locale-formats-0.1.2.jar`, not
+- **Wrong name.** The downloaded file is called `locale-formats-0.1.3.jar`, not
   `locale-formats.jar`. Create the fixed name as in Step 1 (the `ln -sfn` line on Linux, the
   `Copy-Item` line on Windows).
 - **Missing file.** Look at what is really in the folder: `ls -l /opt/locale-formats` on Linux,
